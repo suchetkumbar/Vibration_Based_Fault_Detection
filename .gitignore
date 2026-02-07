@@ -1,0 +1,92 @@
+# DATA - Do not push raw data to repository
+Data/
+data/
+*.mat
+*.csv
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Virtual Environments
+venv/
+ENV/
+env/
+.venv/
+
+# IDE / Editor
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+.spyderproject
+.spyproject
+
+# Jupyter Notebooks
+.ipynb_checkpoints/
+*.ipynb_checkpoints
+
+# MLflow / Experiment Tracking
+mlruns/
+mlflow.db
+outputs/
+runs/
+
+# Model Artifacts (version separately)
+models/artifacts/
+models/checkpoints/
+*.pkl
+*.joblib
+*.h5
+*.onnx
+!models/.gitkeep
+
+# Logs and Caches
+logs/
+*.log
+.cache/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+
+# Environment / Secrets
+.env
+.env.local
+*.pem
+secrets/
+
+# OS Generated
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Test Coverage
+htmlcov/
+.coverage
+.coverage.*
+coverage.xml
+*.cover
+
+# MD files
+EXECUTION_GUIDE.md
+NEXT_STEPS.md
+PROJECT_CONTEXT.md

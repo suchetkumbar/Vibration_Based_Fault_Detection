@@ -1,0 +1,72 @@
+# Feature Extraction Configuration
+# ================================
+# All feature parameters must be fixed for reproducibility.
+
+# General settings
+general:
+  sampling_frequency: null  # Set if known, otherwise computed per file
+  window_size: 2048         # Samples per feature window
+  step_size: 1024           # Window step (50% overlap)
+
+# Time-domain features
+time_domain:
+  enabled: true
+  features:
+    - rms
+    - peak
+    - peak_to_peak
+    - crest_factor
+    - kurtosis           # Critical for bearing faults
+    - skewness
+    - shape_factor
+    - impulse_factor
+    - clearance_factor
+    - variance
+    - std
+    - mean
+    - zero_crossing_rate
+    - energy
+    - abs_mean
+
+# Frequency-domain features  
+frequency_domain:
+  enabled: true
+  features:
+    - spectral_centroid
+    - spectral_spread
+    - spectral_skewness
+    - spectral_kurtosis
+    - spectral_rolloff
+    - spectral_flatness
+    - spectral_entropy
+    - dominant_frequency
+    - dominant_freq_magnitude
+    - harmonic_ratio
+    - mean_frequency
+    - median_frequency
+    - peak_count
+
+# Time-frequency features
+time_frequency:
+  enabled: true
+  stft_window: 256
+  stft_overlap: 128
+  wavelet_levels: 4
+  features:
+    - stft_entropy
+    - spectral_flux
+    - spectral_flux_std
+    - temporal_energy_std
+    - temporal_energy_skewness
+    - wavelet_entropy
+    - inst_freq_mean
+    - inst_freq_std
+    - envelope_rms
+    - envelope_kurtosis
+    - wavelet_energy_ratios
+
+# Feature selection (optional post-processing)
+feature_selection:
+  enabled: false
+  method: "mutual_info"   # "mutual_info", "f_classif", "rfe"
+  n_features: 30          # Number to select
