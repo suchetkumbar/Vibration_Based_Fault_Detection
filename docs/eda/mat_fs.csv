@@ -1,0 +1,13 @@
+mat_file,condition,axis_dir,fs,variables
+Cracking_X.mat,Cracking,Cracking_X,,y
+Cracking_Y.mat,Cracking,Cracking_Y,679.0,"a,b,by,crk,d,dd,fs,i,k,l,mat,mm,mydata,myfile,nn,numfiles,sat,x,y,z"
+Cracking_Axial.mat,Cracking,Cracking_Z,,y
+Ideal_X.mat,Ideal,Ideal_X,679.0,"a,b,by,crk,d,dd,fs,i,k,l,mat,mm,mydata,myfile,nn,numfiles,sat,x,y,z"
+Ideal_Y.mat,Ideal,Ideal_Y,,y
+Ideal_Axial.mat,Ideal,Ideal_Z,679.0,"a,b,by,crk,d,dd,fs,i,k,l,mat,mm,mydata,myfile,nn,numfiles,sat,x,y,z"
+OffsetPulley_X.mat,Offset_Pulley,Offset_Pulley_X,,y
+OffsetPulley_Y.mat,Offset_Pulley,Offset_Pulley_Y,679.0,"a,b,by,crk,d,dd,fs,i,k,l,mat,mm,mydata,myfile,nn,numfiles,sat,x,y,z"
+OffsetPulley_Axial.mat,Offset_Pulley,Offset_Pulley_Z,679.0,"a,b,by,crk,d,dd,fs,i,k,l,mat,mm,mydata,myfile,nn,numfiles,sat,x,y,z"
+Wear_X.mat,Wear,Wear_X,679.0,"a,b,by,crk,d,dd,fs,i,k,l,mat,mm,mydata,myfile,nn,numfiles,sat,x,y,z"
+Wear_Y.mat,Wear,Wear_Y,679.0,"a,b,by,crk,d,dd,fs,i,k,l,mat,mm,mydata,myfile,nn,numfiles,sat,x,y,z"
+Wear_Axial.mat,Wear,Wear_Z,679.0,"a,b,by,crk,d,dd,fs,i,k,l,mat,mm,mydata,myfile,nn,numfiles,sat,x,y,z"

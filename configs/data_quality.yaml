@@ -1,0 +1,13 @@
+# Data Quality Exclusions
+# =======================
+# Files listed here are skipped by VibrationDataLoader when it is created with
+# exclude_file_ids=load_exclusions(). Raw data is never modified or deleted.
+# Every entry must give a reason that can be reproduced by scripts/data_audit.py.
+
+exclude:
+  - file_id: "Wear_Y_M(11)"
+    reason: >
+      Byte-identical signal to Wear_X_M(20): same header timestamp
+      (04/24/2017 03:25:07), same channel (3 = X axis), same 3999 samples.
+      It is an X-axis recording mis-filed in the Y folder. Keeping it would put
+      the same signal in two file groups and leak across CV folds.

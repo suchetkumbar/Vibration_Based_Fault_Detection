@@ -90,3 +90,5 @@ coverage.xml
 EXECUTION_GUIDE.md
 NEXT_STEPS.md
 PROJECT_CONTEXT.md
+# Keep generated EDA tables (small, reproducible)
+!docs/eda/*.csv

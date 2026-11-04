@@ -14,7 +14,7 @@ import re
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
-from typing import Dict, List, Optional, Tuple, Union
+from typing import Dict, Iterable, List, Optional, Tuple, Union
 
 import numpy as np
 import pandas as pd
@@ -108,14 +108,22 @@ class VibrationDataLoader:
     FAULT_CONDITIONS = ["Ideal", "Cracking", "Offset_Pulley", "Wear"]
     AXES = ["X", "Y", "Z"]
     
-    def __init__(self, data_dir: Union[str, Path]):
+    def __init__(
+        self,
+        data_dir: Union[str, Path],
+        exclude_file_ids: Optional[Iterable[str]] = None,
+    ):
         """
         Initialize loader with data directory path.
         
         Args:
             data_dir: Path to root data directory containing condition folders
+            exclude_file_ids: file_ids (e.g. "Wear_Y_M(11)") to skip in
+                load_condition/load_all. See configs/data_quality.yaml and
+                load_exclusions().
         """
         self.data_dir = Path(data_dir)
+        self.exclude_file_ids = set(exclude_file_ids or [])
         self._validate_directory_structure()
         self._catalog: Optional[pd.DataFrame] = None
     
@@ -149,8 +157,13 @@ class VibrationDataLoader:
         metadata = SensorMetadata()
         data_start = 0
         
+        channel_specs: Dict[int, Dict] = {}
+        sweep_channel: Optional[int] = None
+
         for i, line in enumerate(lines):
-            line = line.strip()
+            # Strip whitespace and trailing empty cells: some files were
+            # re-saved by a spreadsheet and carry ",,,,,,," padding.
+            line = line.strip().rstrip(",").strip()
             
             # Parse known metadata fields
             if line.startswith("Com,"):
@@ -194,25 +207,31 @@ class VibrationDataLoader:
                     
             elif ",Channel," in line:
                 # Parse: ,Channel,3,Units,m/s²,Slope,0.128192,Offset,-259.011
-                parts = line.split(",")
-                for j, part in enumerate(parts):
-                    if part == "Channel" and j + 1 < len(parts):
-                        try:
-                            metadata.channel = int(parts[j + 1])
-                        except ValueError:
-                            pass
-                    elif part == "Units" and j + 1 < len(parts):
-                        metadata.units = parts[j + 1]
-                    elif part == "Slope" and j + 1 < len(parts):
-                        try:
-                            metadata.slope = float(parts[j + 1])
-                        except ValueError:
-                            pass
-                    elif part == "Offset" and j + 1 < len(parts):
-                        try:
-                            metadata.offset = float(parts[j + 1])
-                        except ValueError:
-                            pass
+                # A header may list several channels; keep each spec and pick
+                # the one actually recorded (see "Sweeps" line) afterwards.
+                parts = [p.strip() for p in line.split(",")]
+                spec: Dict = {}
+                for j, part in enumerate(parts[:-1]):
+                    nxt = parts[j + 1]
+                    try:
+                        if part == "Channel":
+                            spec["channel"] = int(nxt)
+                        elif part == "Units":
+                            spec["units"] = nxt
+                        elif part == "Slope":
+                            spec["slope"] = float(nxt)
+                        elif part == "Offset":
+                            spec["offset"] = float(nxt)
+                    except ValueError:
+                        pass
+                if "channel" in spec:
+                    channel_specs[spec["channel"]] = spec
+
+            elif line.startswith("Sweeps,"):
+                # Parse: Sweeps,Channel 3  -> channel whose data follows
+                m = re.search(r"Channel\s*(\d+)", line)
+                if m:
+                    sweep_channel = int(m.group(1))
             
             # Detect start of data (numeric index in first column)
             if line and line[0].isdigit():
@@ -226,6 +245,19 @@ class VibrationDataLoader:
                         break
                     except ValueError:
                         pass
+
+        # Resolve which channel's calibration applies to the data
+        if channel_specs:
+            if sweep_channel in channel_specs:
+                chosen = channel_specs[sweep_channel]
+            else:
+                chosen = channel_specs[next(iter(channel_specs))]
+            metadata.channel = chosen.get("channel")
+            metadata.units = chosen.get("units", metadata.units)
+            metadata.slope = chosen.get("slope")
+            metadata.offset = chosen.get("offset")
+        if sweep_channel is not None:
+            metadata.channel = sweep_channel
         
         return metadata, data_start
     
@@ -295,7 +327,8 @@ class VibrationDataLoader:
             raise ValueError(f"Could not determine axis from path: {file_path}")
         
         # Read and parse file
-        with open(file_path, "r", encoding="utf-8", errors="ignore") as f:
+        # Header units are Latin-1 encoded (the superscript-2 in "m/s2"); Latin-1 decodes any byte.
+        with open(file_path, "r", encoding="latin-1") as f:
             lines = f.readlines()
         
         metadata, data_start = self._parse_metadata(lines)
@@ -348,6 +381,8 @@ class VibrationDataLoader:
                 continue
             
             for csv_file in sorted(axis_dir.glob("*.csv")):
+                if f"{condition}_{axis}_{csv_file.stem}" in self.exclude_file_ids:
+                    continue
                 try:
                     sample = self.load_file(csv_file)
                     samples.append(sample)
@@ -466,6 +501,29 @@ class VibrationDataLoader:
             stats["axes"][axis] = len(catalog[catalog["axis"] == axis])
         
         return stats
+
+
+def load_exclusions(config_path: Union[str, Path, None] = None) -> List[str]:
+    """
+    Read the list of excluded file_ids from configs/data_quality.yaml.
+
+    Args:
+        config_path: Path to the YAML file. Defaults to
+            <repo>/configs/data_quality.yaml.
+
+    Returns:
+        List of file_ids to pass as ``exclude_file_ids``.
+    """
+    import yaml
+
+    if config_path is None:
+        config_path = Path(__file__).resolve().parents[2] / "configs" / "data_quality.yaml"
+    config_path = Path(config_path)
+    if not config_path.exists():
+        return []
+    with open(config_path, "r", encoding="utf-8") as f:
+        cfg = yaml.safe_load(f) or {}
+    return [entry["file_id"] for entry in cfg.get("exclude", []) or []]
 
 
 def load_triaxial_sample(
