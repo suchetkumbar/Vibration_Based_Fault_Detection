@@ -11,7 +11,7 @@ Design Decisions:
 """
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Dict, Iterable, List, Optional, Tuple, Union
@@ -155,7 +155,8 @@ class VibrationDataLoader:
             Tuple of (SensorMetadata, data_start_line_index)
         """
         metadata = SensorMetadata()
-        data_start = 0
+        # No data rows found -> point past the end (never re-parse header lines as data)
+        data_start = len(lines)
         
         channel_specs: Dict[int, Dict] = {}
         sweep_channel: Optional[int] = None

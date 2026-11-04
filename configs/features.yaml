@@ -1,12 +1,24 @@
 # Feature Extraction Configuration
 # ================================
-# All feature parameters must be fixed for reproducibility.
+# Single source of truth for FeatureExtractor (see src/config.py and
+# FeatureExtractor.from_config). All parameters are fixed for reproducibility;
+# scripts/build_features.py hashes this section to key the feature cache.
+# Rationale for the values below: docs/eda/REPORT.md, section 10.
 
 # General settings
 general:
-  sampling_frequency: null  # Set if known, otherwise computed per file
-  window_size: 2048         # Samples per feature window
-  step_size: 1024           # Window step (50% overlap)
+  # 679 Hz comes from the `fs` variable in the dataset author's MATLAB
+  # workspaces (Data/*/*/*.mat). It is NOT in the CSV headers and is unverified.
+  # Set to null to work in normalized frequency (cycles/sample).
+  sampling_frequency: 679
+  window_size: 1024         # Samples per window (~1.5 s at 679 Hz, ~6 per median file)
+  step_size: 512            # 50% overlap
+  min_length: 256           # Shorter signals are rejected
+  # Subtract each window's mean before computing features. The raw DC level
+  # differs by recording session (sensor offset), so it is treated as a
+  # nuisance variable. The raw level is available as the `mean` feature
+  # (computed before removal), which is commented out below by default.
+  remove_dc: true
 
 # Time-domain features
 time_domain:
@@ -16,19 +28,20 @@ time_domain:
     - peak
     - peak_to_peak
     - crest_factor
-    - kurtosis           # Critical for bearing faults
+    - kurtosis           # Critical for impulsive faults
     - skewness
     - shape_factor
     - impulse_factor
     - clearance_factor
     - variance
     - std
-    - mean
+    # - mean             # Raw DC level (pre-removal). Excluded: it is a session/sensor-offset
+    #                    # shortcut (docs/experiments/ablation_dc.md). Re-enable only for ablations.
     - zero_crossing_rate
     - energy
     - abs_mean
 
-# Frequency-domain features  
+# Frequency-domain features
 frequency_domain:
   enabled: true
   features:
@@ -63,10 +76,14 @@ time_frequency:
     - inst_freq_std
     - envelope_rms
     - envelope_kurtosis
-    - wavelet_energy_ratios
+    - wavelet_energy_ratios   # expands to wavelet_energy_l0 .. l{wavelet_levels}
 
-# Feature selection (optional post-processing)
+# File-level aggregation of window features (scripts/build_features.py)
+aggregation:
+  stats: [mean, std]        # Per-file statistics over windows, per axis
+
+# Feature selection (applied inside CV folds only, Phase 4)
 feature_selection:
   enabled: false
-  method: "mutual_info"   # "mutual_info", "f_classif", "rfe"
-  n_features: 30          # Number to select
+  method: "mutual_info"     # "mutual_info", "f_classif", "rfe"
+  n_features: 30

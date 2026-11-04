@@ -11,9 +11,10 @@ Critical Design Decision:
 """
 
 from dataclasses import dataclass
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Tuple
 
 import numpy as np
+import pandas as pd
 from sklearn.model_selection import StratifiedGroupKFold
 
 from .loader import VibrationSample
@@ -124,62 +125,54 @@ class TemporalSplitter:
         Args:
             samples: List of VibrationSample objects
             seed: Random seed for reproducibility
-            respect_timestamp: If True and timestamps available, use temporal ordering
+            respect_timestamp: If True and every file group has a timestamp,
+                assign each class's earliest groups to train and latest to test.
+                Otherwise groups are shuffled within class.
+
+        Note:
+            With ~10 groups per class, val/test hold only 1-3 groups per class.
+            Use ``src.evaluation.protocol.grouped_cv`` for model selection and
+            ``src.evaluation.holdout`` for the frozen final test set.
             
         Returns:
             DataSplit with train, val, test lists
         """
-        np.random.seed(seed)
-        
-        # Group by unique file
+        rng = np.random.default_rng(seed)
+
+        # Group by unique file (X/Y/Z of one M(k) stay together)
         file_groups = self._get_unique_files(samples)
         file_ids = list(file_groups.keys())
-        
-        # Get condition for each file group (for stratification)
-        file_conditions = [
-            file_groups[fid][0].condition for fid in file_ids
-        ]
-        
-        # Get timestamps if available (for temporal ordering)
-        if respect_timestamp:
-            file_timestamps = []
-            for fid in file_ids:
-                ts = file_groups[fid][0].metadata.timestamp
-                file_timestamps.append(ts if ts else None)
-            
-            # If all timestamps available, sort by time
-            if all(ts is not None for ts in file_timestamps):
-                sorted_indices = np.argsort(file_timestamps)
-                file_ids = [file_ids[i] for i in sorted_indices]
-                file_conditions = [file_conditions[i] for i in sorted_indices]
-        
-        # Stratified split by condition
-        n_files = len(file_ids)
-        n_train = int(n_files * self.train_ratio)
-        n_val = int(n_files * self.val_ratio)
-        
-        # Shuffle within each condition to avoid bias
-        condition_indices = {}
+        file_conditions = [file_groups[fid][0].condition for fid in file_ids]
+
+        # Group time = median over its axis files (axes are separate recordings)
+        def group_time(fid):
+            ts = [s.metadata.timestamp for s in file_groups[fid] if s.metadata.timestamp is not None]
+            return pd.Series(pd.to_datetime(ts)).median() if ts else None
+
+        times = [group_time(fid) for fid in file_ids]
+        temporal = respect_timestamp and all(t is not None for t in times)
+
+        condition_indices: Dict[str, List[int]] = {}
         for i, cond in enumerate(file_conditions):
-            if cond not in condition_indices:
-                condition_indices[cond] = []
-            condition_indices[cond].append(i)
-        
-        # Shuffle and allocate proportionally
-        train_indices = []
-        val_indices = []
-        test_indices = []
-        
-        for cond, indices in condition_indices.items():
-            np.random.shuffle(indices)
+            condition_indices.setdefault(cond, []).append(i)
+
+        train_indices, val_indices, test_indices = [], [], []
+        for indices in condition_indices.values():
+            if temporal:
+                # Earliest recordings train, latest test: a within-session
+                # "future data" check. Classes are recorded in separate
+                # sessions, so this can never be a cross-class temporal split.
+                indices = sorted(indices, key=lambda i: times[i])
+            else:
+                indices = list(rng.permutation(indices))
             n_cond = len(indices)
             n_cond_train = max(1, int(n_cond * self.train_ratio))
             n_cond_val = max(1, int(n_cond * self.val_ratio))
-            
+
             train_indices.extend(indices[:n_cond_train])
             val_indices.extend(indices[n_cond_train:n_cond_train + n_cond_val])
             test_indices.extend(indices[n_cond_train + n_cond_val:])
-        
+
         # Collect samples
         train_samples = []
         val_samples = []
@@ -201,7 +194,7 @@ class TemporalSplitter:
             val=val_samples,
             test=test_samples,
             split_seed=seed,
-            split_method="stratified_file_level",
+            split_method="temporal_within_class" if temporal else "stratified_random_file_level",
             train_file_ids=train_file_ids,
             val_file_ids=val_file_ids,
             test_file_ids=test_file_ids,
@@ -234,7 +227,7 @@ class TemporalSplitter:
         # Create arrays for sklearn
         X = np.arange(len(file_ids))  # Dummy features
         y = np.array([file_groups[fid][0].condition for fid in file_ids])
-        groups = np.arange(len(file_ids))  # Each file is its own group
+        groups = np.arange(len(file_ids))  # Each M(k) group (all axes) is one CV group
         
         cv = StratifiedGroupKFold(n_splits=n_folds, shuffle=True, random_state=seed)
         
@@ -268,7 +261,7 @@ def validate_no_leakage(split: DataSplit) -> bool:
     """
     all_file_ids = set()
     
-    for split_name, file_ids in [
+    for _split_name, file_ids in [
         ("train", split.train_file_ids),
         ("val", split.val_file_ids),
         ("test", split.test_file_ids),

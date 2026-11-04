@@ -1,0 +1,24 @@
+# Keep the build context small and free of data / models / local state
+Data/
+data/
+models/
+outputs/
+notebooks/
+docs/
+tests/
+scripts/
+.git/
+.github/
+**/__pycache__/
+**/*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+.ipynb_checkpoints/
+.venv/
+venv/
+*.joblib
+*.parquet
+*.csv
+*.mat
+.env*

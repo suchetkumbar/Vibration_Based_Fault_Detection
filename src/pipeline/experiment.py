@@ -5,14 +5,12 @@ Track experiments for reproducibility and comparison.
 Supports MLflow integration or local JSON logging.
 """
 
-import json
 import hashlib
-from dataclasses import dataclass, asdict
+import json
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, List, Optional
-
-import numpy as np
 
 
 @dataclass
@@ -112,11 +110,9 @@ class ExperimentTracker:
     
     def _check_mlflow(self) -> bool:
         """Check if MLflow is available."""
-        try:
-            import mlflow
-            return True
-        except ImportError:
-            return False
+        import importlib.util
+
+        return importlib.util.find_spec("mlflow") is not None
     
     def _generate_run_id(self, config: ExperimentConfig) -> str:
         """Generate unique run ID from config hash + timestamp."""

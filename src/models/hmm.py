@@ -1,6 +1,11 @@
 """
 Hidden Markov Model for Health State Inference
 
+EXPERIMENTAL: this dataset has no degradation sequences (each recording is
+a fixed condition and classes come from separate sessions), so latent
+health-state transitions cannot be learned or validated here. Kept for
+future run-to-failure data; not used by scripts/train.py.
+
 Models machine health as a latent state that evolves over time.
 Useful for understanding degradation patterns and predicting transitions.
 
@@ -13,7 +18,7 @@ Why HMM for Fault Diagnosis:
 
 import time
 from dataclasses import dataclass
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy.special import logsumexp
@@ -250,7 +255,6 @@ class HiddenMarkovHealthModel:
         """
         M-step: update model parameters.
         """
-        n_samples = X.shape[0]
         
         # Update start probabilities
         self.start_prob_ = gamma[0] / gamma[0].sum()

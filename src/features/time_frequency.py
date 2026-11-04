@@ -14,7 +14,6 @@ from typing import Dict, List, Optional, Tuple
 
 import numpy as np
 from scipy import signal
-from scipy.fft import fft
 
 
 class TimeFrequencyFeatures:
@@ -191,7 +190,7 @@ class TimeFrequencyFeatures:
         coefficients = []
         current = x.copy()
         
-        for level in range(self.wavelet_levels):
+        for _level in range(self.wavelet_levels):
             n = len(current)
             if n < 4:
                 break

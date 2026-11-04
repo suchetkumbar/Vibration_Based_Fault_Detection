@@ -1,8 +1,8 @@
 """
 Vibration-Based Fault Diagnosis System
 
-A production-grade machine learning system for condition monitoring
-using vibration signal analysis.
+Machine condition classification from vibration signals: feature
+extraction, grouped evaluation, model bundles and a REST API.
 
 Modules:
     - data: Data loading and management

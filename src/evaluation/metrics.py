@@ -15,11 +15,9 @@ import numpy as np
 from sklearn.metrics import (
     accuracy_score,
     balanced_accuracy_score,
-    classification_report,
     confusion_matrix,
-    f1_score,
-    precision_recall_fscore_support,
     log_loss,
+    precision_recall_fscore_support,
 )
 
 
@@ -217,8 +215,9 @@ class FaultDiagnosisMetrics:
                 idx = self.class_names.index(label)
                 y_true_onehot[i, idx] = 1
         
-        # Brier score = mean squared difference
-        return np.mean((y_proba - y_true_onehot) ** 2)
+        # Multi-class Brier (Brier 1950): per-sample sum over classes, averaged
+        # over samples. Range [0, 2]; a uniform guess over k classes scores 1 - 1/k.
+        return float(np.mean(np.sum((y_proba - y_true_onehot) ** 2, axis=1)))
     
     def _compute_fault_detection_rate(
         self, y_true: np.ndarray, y_pred: np.ndarray

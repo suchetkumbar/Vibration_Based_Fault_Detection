@@ -9,10 +9,10 @@ Model Selection Rationale:
 """
 
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional
 
 import numpy as np
-from sklearn.preprocessing import StandardScaler, LabelEncoder
+from sklearn.preprocessing import LabelEncoder, StandardScaler
 
 from .base import BaseClassifier, ModelRegistry, TrainingResult
 
@@ -49,6 +49,7 @@ class GradientBoostingClassifier(BaseClassifier):
         subsample: float = 0.8,
         colsample_bytree: float = 0.8,
         monotonic_constraints: Optional[Dict[str, int]] = None,
+        class_weight: Optional[str] = "balanced",
         random_state: int = 42,
     ):
         """
@@ -61,6 +62,9 @@ class GradientBoostingClassifier(BaseClassifier):
             subsample: Subsample ratio for each tree
             colsample_bytree: Feature sampling ratio
             monotonic_constraints: Dict of feature_name -> direction (1, -1, 0)
+                (stored but not applied yet)
+            class_weight: "balanced" reweights samples inversely to class
+                frequency (Wear has 2x the files of other classes)
             random_state: Random seed
         """
         super().__init__(random_state)
@@ -71,17 +75,16 @@ class GradientBoostingClassifier(BaseClassifier):
         self.subsample = subsample
         self.colsample_bytree = colsample_bytree
         self.monotonic_constraints = monotonic_constraints or {}
+        self.class_weight = class_weight
         
         self._label_encoder = LabelEncoder()
         self._use_xgboost = self._check_xgboost()
     
     def _check_xgboost(self) -> bool:
         """Check if XGBoost is available."""
-        try:
-            import xgboost
-            return True
-        except ImportError:
-            return False
+        import importlib.util
+
+        return importlib.util.find_spec("xgboost") is not None
     
     def _build_model(self, n_classes: int):
         """Build the gradient boosting model."""
@@ -99,18 +102,21 @@ class GradientBoostingClassifier(BaseClassifier):
                 objective=objective,
                 num_class=n_classes if n_classes > 2 else None,
                 random_state=self.random_state,
-                use_label_encoder=False,
                 eval_metric='mlogloss' if n_classes > 2 else 'logloss',
             )
         else:
-            # Fallback to sklearn
-            from sklearn.ensemble import GradientBoostingClassifier as SklearnGB
-            
-            self._model = SklearnGB(
-                n_estimators=self.n_estimators,
+            # Fallback: sklearn histogram GB (fast, native class_weight).
+            # n_estimators -> max_iter, colsample_bytree -> max_features.
+            # Row subsampling has no HGB equivalent and is ignored.
+            from sklearn.ensemble import HistGradientBoostingClassifier
+
+            self._model = HistGradientBoostingClassifier(
+                max_iter=self.n_estimators,
                 max_depth=self.max_depth,
                 learning_rate=self.learning_rate,
-                subsample=self.subsample,
+                max_features=self.colsample_bytree,
+                class_weight=self.class_weight,
+                early_stopping=False,
                 random_state=self.random_state,
             )
     
@@ -140,14 +146,16 @@ class GradientBoostingClassifier(BaseClassifier):
         # Build model
         self._build_model(self.n_classes_)
         
-        # Train with early stopping if validation data available
-        if self._use_xgboost and X_val is not None and y_val is not None:
-            y_val_encoded = self._label_encoder.transform(y_val)
-            self._model.fit(
-                X, y_encoded,
-                eval_set=[(X_val, y_val_encoded)],
-                verbose=False,
-            )
+        if self._use_xgboost:
+            # XGBoost has no class_weight; pass balanced sample weights
+            fit_kw = {}
+            if self.class_weight == "balanced":
+                from sklearn.utils.class_weight import compute_sample_weight
+                fit_kw["sample_weight"] = compute_sample_weight("balanced", y_encoded)
+            if X_val is not None and y_val is not None:
+                fit_kw["eval_set"] = [(X_val, self._label_encoder.transform(y_val))]
+                fit_kw["verbose"] = False
+            self._model.fit(X, y_encoded, **fit_kw)
         else:
             self._model.fit(X, y_encoded)
         
@@ -186,13 +194,16 @@ class GradientBoostingClassifier(BaseClassifier):
         if not self.is_fitted_:
             return {}
         
+        if not hasattr(self._model, "feature_importances_"):
+            return {}  # HistGradientBoosting has no impurity importance; use permutation importance
         importance = self._model.feature_importances_
-        
+
         return dict(zip(self.feature_names_, importance))
-    
+
     def get_params(self) -> Dict[str, Any]:
         """Get model hyperparameters."""
         return {
+            "class_weight": self.class_weight,
             "n_estimators": self.n_estimators,
             "max_depth": self.max_depth,
             "learning_rate": self.learning_rate,
@@ -205,6 +216,9 @@ class GradientBoostingClassifier(BaseClassifier):
 class GaussianProcessClassifier(BaseClassifier):
     """
     Gaussian Process Classifier for fault diagnosis.
+
+    EXPERIMENTAL: not part of the supported training pipeline
+    (scripts/train.py). Not validated under the grouped-CV protocol.
     
     Provides native uncertainty quantification through posterior distributions.
     
@@ -254,9 +268,7 @@ class GaussianProcessClassifier(BaseClassifier):
     
     def _build_kernel(self, n_features: int):
         """Build GP kernel based on configuration."""
-        from sklearn.gaussian_process.kernels import (
-            RBF, Matern, RationalQuadratic, ConstantKernel
-        )
+        from sklearn.gaussian_process.kernels import RBF, ConstantKernel, Matern, RationalQuadratic
         
         # Scale kernel with ConstantKernel for amplitude
         C = ConstantKernel(1.0, (1e-3, 1e3))

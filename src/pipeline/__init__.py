@@ -1,7 +1,7 @@
 """
 MLOps Pipeline Infrastructure
 
-Components for production-grade ML systems:
+Experiment tracking and monitoring components:
 - Experiment tracking
 - Model registry
 - Monitoring and drift detection

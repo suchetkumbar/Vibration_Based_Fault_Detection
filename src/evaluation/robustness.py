@@ -13,7 +13,7 @@ Why Robustness Matters:
 """
 
 from dataclasses import dataclass
-from typing import Callable, Dict, List, Optional, Tuple
+from typing import Callable, Dict, Optional, Sequence
 
 import numpy as np
 
@@ -94,7 +94,7 @@ class RobustnessAnalyzer:
         predict_fn: Callable,
         X: np.ndarray,
         y_true: np.ndarray,
-        snr_levels: List[float] = [40, 30, 20, 10, 5, 0],
+        snr_levels: Sequence[float] = (40, 30, 20, 10, 5, 0),
         n_trials: int = 5,
         accuracy_threshold: float = 0.7,
     ) -> RobustnessResult:

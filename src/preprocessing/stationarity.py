@@ -211,7 +211,7 @@ class StationarityAnalyzer:
         is_stationary = votes >= total / 2
         
         explanations = []
-        for name, result in results.items():
+        for _name, result in results.items():
             status = "✓" if result.is_stationary else "✗"
             explanations.append(f"{result.test_name}: {status} (p={result.p_value:.4f})")
         

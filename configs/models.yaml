@@ -1,70 +1,68 @@
 # Model Configuration
-# ====================
-# Hyperparameters for each model type.
+# ===================
+# Hyperparameters per model, passed to ModelRegistry.create(name, **params)
+# through src/models/estimators.py. Keys must match the wrapper's __init__
+# arguments (unknown keys are dropped with a warning).
+# Supported by scripts/train.py: logistic_regression, random_forest,
+# gradient_boosting. gaussian_process and hmm are EXPERIMENTAL (not wired in).
 
-# Logistic Regression (baseline)
+# Logistic Regression (baseline; standardizes features internally)
 logistic_regression:
   C: 1.0                    # Inverse regularization strength
-  max_iter: 1000            # Maximum iterations
-  class_weight: "balanced"  # Handle class imbalance
-  solver: "lbfgs"
+  max_iter: 2000
+  class_weight: "balanced"  # Wear has 2x the files of other classes
 
 # Random Forest (baseline)
 random_forest:
-  n_estimators: 100         # Number of trees
+  n_estimators: 300
   max_depth: null           # None = unlimited
   min_samples_split: 2
-  min_samples_leaf: 1
+  min_samples_leaf: 2
   class_weight: "balanced"
-  n_jobs: -1                # Use all cores
-  oob_score: true           # Out-of-bag score
 
-# Gradient Boosting (advanced)
+# Gradient Boosting (XGBoost if installed, else sklearn HistGradientBoosting)
 gradient_boosting:
-  n_estimators: 100
-  max_depth: 6
-  learning_rate: 0.1
-  subsample: 0.8
-  colsample_bytree: 0.8
-  # Monotonic constraints (optional)
-  # Use when domain knowledge dictates feature effects
-  monotonic_constraints: null
+  n_estimators: 200         # HGB: max_iter
+  max_depth: 4
+  learning_rate: 0.05
+  subsample: 0.8            # XGBoost only
+  colsample_bytree: 0.8     # HGB: max_features
+  class_weight: "balanced"
+  monotonic_constraints: null   # stored, not applied
 
-# Gaussian Process (advanced)
+# Gaussian Process (EXPERIMENTAL)
 gaussian_process:
   kernel: "rbf"             # "rbf", "matern", "rational_quadratic"
   n_restarts_optimizer: 3
   max_iter_predict: 100
-  # Note: GP is O(n³), limit training samples < 1000
 
-# Hidden Markov Model (latent states)
+# Hidden Markov Model (EXPERIMENTAL: no degradation sequences in this dataset)
 hmm:
-  n_states: 3               # Healthy, Degraded, Faulty
-  covariance_type: "diag"   # "diag" or "full"
+  n_states: 3
+  covariance_type: "diag"
   n_iter: 100
   tol: 1e-4
 
-# Cross-validation settings
-cross_validation:
-  n_folds: 5
-  stratified: true
-  shuffle: true
+# Training / evaluation protocol (docs/EVALUATION.md)
+training:
+  level: "window"           # model is trained on window rows
+  aggregation: "geomean"    # window -> file probability aggregation
+  cv_splits: 5
+  cv_repeats: 3
+  inner_splits: 3           # inner grouped CV for tuning and calibration
+  seed: 0
 
-# Hyperparameter search
+# Hyperparameter search (inner grouped CV, used with train.py --tune).
+# Grid size multiplies training cost: keep these small.
 hyperparameter_search:
-  enabled: false
-  method: "grid"            # "grid", "random", "bayesian"
-  n_iter: 50                # For random/bayesian
-  
   search_spaces:
     logistic_regression:
       C: [0.01, 0.1, 1.0, 10.0]
-    
+
     random_forest:
-      n_estimators: [50, 100, 200]
-      max_depth: [5, 10, 20, null]
-    
+      min_samples_leaf: [1, 2, 5, 10]
+      max_depth: [null, 8]
+
     gradient_boosting:
-      n_estimators: [50, 100, 200]
-      max_depth: [4, 6, 8]
-      learning_rate: [0.01, 0.1, 0.2]
+      max_depth: [3, 6]
+      learning_rate: [0.03, 0.1]

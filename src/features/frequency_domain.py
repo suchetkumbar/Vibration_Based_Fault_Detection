@@ -11,7 +11,7 @@ Physical Justification:
 - Gear faults: mesh frequency and sidebands
 """
 
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, Optional, Tuple
 
 import numpy as np
 from scipy import signal
