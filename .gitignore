@@ -1,6 +1,6 @@
 # DATA - Do not push raw data to repository
-Data/
-data/
+/Data/
+/data/
 *.mat
 *.csv
 

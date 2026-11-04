@@ -69,7 +69,6 @@ class LogisticRegressionClassifier(BaseClassifier):
             class_weight=class_weight,
             random_state=random_state,
             solver='lbfgs',
-            multi_class='multinomial',
         )
     
     def fit(

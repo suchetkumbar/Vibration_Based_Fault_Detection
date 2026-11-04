@@ -43,10 +43,17 @@ class FeatureExtractor:
         time_cfg: Optional[Dict] = None,
         freq_cfg: Optional[Dict] = None,
         tf_cfg: Optional[Dict] = None,
+        min_length: int = 256,
     ):
+        if window_size <= 0 or step_size <= 0:
+            raise ValueError("window_size and step_size must be positive")
+        if min_length <= 0 or min_length > window_size:
+            raise ValueError("min_length must be in (0, window_size]")
+
         self.fs = fs  # sampling frequency (Hz), if known
         self.window_size = window_size
         self.step_size = step_size
+        self.min_length = min_length
         
         self.time = TimeDomainFeatures()
         self.freq = FrequencyDomainFeatures(fs=fs)
@@ -56,15 +63,41 @@ class FeatureExtractor:
             "fs": fs,
             "window_size": window_size,
             "step_size": step_size,
+            "min_length": min_length,
             "time_cfg": time_cfg or {},
             "freq_cfg": freq_cfg or {},
             "tf_cfg": tf_cfg or {},
         }
 
     def _window_signal(self, x: np.ndarray) -> List[np.ndarray]:
-        """Fixed-size windowing with fixed step (no overlap leakage)."""
-        windows = []
+        """
+        Fixed-size windowing with fixed step.
+
+        Signals shorter than ``window_size`` (but at least ``min_length``
+        samples) are returned as a single whole-signal window rather than
+        being dropped, so every input yields at least one feature row.
+        Zero-padding is deliberately avoided because it distorts amplitude
+        statistics (RMS, kurtosis) and the spectrum.
+
+        Raises:
+            ValueError: If the signal is shorter than ``min_length`` or
+                contains non-finite values.
+        """
+        x = np.asarray(x, dtype=np.float64)
+        if x.ndim != 1:
+            raise ValueError(f"Expected a 1D signal, got shape {x.shape}")
+        if not np.all(np.isfinite(x)):
+            raise ValueError("Signal contains NaN or infinite values")
+
         n = len(x)
+        if n < self.min_length:
+            raise ValueError(
+                f"Signal too short: {n} samples (minimum {self.min_length})"
+            )
+        if n < self.window_size:
+            return [x]
+
+        windows = []
         for start in range(0, n - self.window_size + 1, self.step_size):
             windows.append(x[start:start + self.window_size])
         return windows

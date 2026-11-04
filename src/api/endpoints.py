@@ -134,14 +134,11 @@ def create_app(model_path: str, feature_config: Dict[str, Any]):
         # Convert to numpy
         signal = np.array(input_data.signal)
         
-        if len(signal) < 100:
-            raise HTTPException(
-                status_code=400, 
-                detail="Signal too short. Minimum 100 samples required."
-            )
-        
-        # Extract features
-        feature_set = feature_extractor.extract_from_signal(signal)
+        # Extract features (validates length and finiteness)
+        try:
+            feature_set = feature_extractor.extract_from_signal(signal)
+        except ValueError as e:
+            raise HTTPException(status_code=400, detail=str(e))
         X = feature_set.features.values
         
         # Aggregate windows (mean)
@@ -185,14 +182,11 @@ def create_app(model_path: str, feature_config: Dict[str, Any]):
         for i, signal_data in enumerate(input_data.signals):
             signal = np.array(signal_data)
             
-            if len(signal) < 100:
-                raise HTTPException(
-                    status_code=400,
-                    detail=f"Signal {i} too short. Minimum 100 samples required."
-                )
-            
-            # Extract features
-            feature_set = feature_extractor.extract_from_signal(signal)
+            # Extract features (validates length and finiteness)
+            try:
+                feature_set = feature_extractor.extract_from_signal(signal)
+            except ValueError as e:
+                raise HTTPException(status_code=400, detail=f"Signal {i}: {e}")
             X = feature_set.features.values
             X_agg = X.mean(axis=0, keepdims=True)
             
